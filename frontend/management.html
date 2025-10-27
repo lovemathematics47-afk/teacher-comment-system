@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>データ管理 - 通知表コメントシステム</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            padding-top: 90px;
+        }
+
+        /* ナビゲーションバー */
+        .nav-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+        }
+
+        .nav-logo {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 10px;
+        }
+
+        .nav-link {
+            padding: 8px 20px;
+            color: #666;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .nav-link:hover {
+            background: #f0f4ff;
+            color: #667eea;
+        }
+
+        .nav-link.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .header-left h1 {
+            color: #667eea;
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-warning {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #ee5a52;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .filters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-bottom: 5px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        select, input[type="text"] {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        select:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        th input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        tbody tr {
+            transition: background 0.2s;
+        }
+
+        tbody tr:hover {
+            background: #f8f9ff;
+        }
+
+        .comment-text {
+            max-width: 400px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            margin-right: 5px;
+        }
+
+        .tag-grade {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .tag-type {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 5px;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-edit {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-edit:hover {
+            background: #5568d3;
+        }
+
+        .btn-delete {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-delete:hover {
+            background: #c82333;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .page-btn {
+            padding: 8px 16px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .page-btn:hover:not(:disabled) {
+            background: #667eea;
+            color: white;
+        }
+
+        .page-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .page-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        /* モーダル */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: white;
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: #667eea;
+        }
+
+        .close {
+            font-size: 2rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .close:hover {
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .backup-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .backup-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .backup-item {
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .backup-info {
+            flex: 1;
+        }
+
+        .backup-name {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .backup-meta {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .warning-box {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .warning-box h3 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .warning-box p {
+            color: #856404;
+            line-height: 1.6;
+        }
+
+        .confirm-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #dc3545;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding-top: 140px;
+            }
+
+            .nav-links {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .nav-container {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .header-actions {
+                flex-direction: column;
+            }
+
+            .filters {
+                grid-template-columns: 1fr;
+            }
+
+            .table-container {
+                font-size: 0.85rem;
+            }
+
+            .backup-section {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ナビゲーションバー -->
+    <nav class="nav-bar">
+        <div class="nav-container">
+            <div class="nav-logo">📝 通知表コメントシステム</div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">ホーム</a>
+                <a href="/knowledge" class="nav-link">ナレッジベース</a>
+                <a href="/generation" class="nav-link">コメント生成</a>
+                <a href="/management" class="nav-link active">データ管理</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>🗂️ データ管理</h1>
+                <p>登録済みコメントの閲覧・編集・削除</p>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-success" onclick="exportData()">📥 Excelエクスポート</button>
+                <button class="btn btn-primary" onclick="showBackupModal()">💾 バックアップ管理</button>
+                <button class="btn btn-danger" id="bulkDeleteBtn" disabled onclick="bulkDelete()">🗑️ 選択削除</button>
+                <button class="btn btn-warning" onclick="showDeleteAllModal()">⚠️ 全データ削除</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="message" id="message"></div>
+
+            <h2 style="color: #667eea; margin-bottom: 20px;">🔍 検索フィルタ</h2>
+            <div class="filters">
+                <div class="filter-group">
+                    <label>学年</label>
+                    <select id="filterGrade">
+                        <option value="">すべて</option>
+                        <option value="1年">1年</option>
+                        <option value="2年">2年</option>
+                        <option value="3年">3年</option>
+                        <option value="4年">4年</option>
+                        <option value="5年">5年</option>
+                        <option value="6年">6年</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>種類</label>
+                    <select id="filterType">
+                        <option value="">すべて</option>
+                        <option value="教科">教科</option>
+                        <option value="生活所見">生活所見</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>教科/項目</label>
+                    <select id="filterCategory">
+                        <option value="">すべて</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>キーワード</label>
+                    <input type="text" id="filterKeyword" placeholder="コメント内を検索">
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="loadData()">検索</button>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
+                            <th>学年</th>
+                            <th>種類</th>
+                            <th>教科/項目</th>
+                            <th>評定</th>
+                            <th>コメント</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTable">
+                        <tr>
+                            <td colspan="7" style="text-align: center; padding: 40px; color: #999;">
+                                検索ボタンをクリックしてデータを読み込んでください
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pagination" id="pagination"></div>
+        </div>
+    </div>
+
+    <!-- 編集モーダル -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📝 データ編集</h2>
+                <span class="close" onclick="closeEditModal()">&times;</span>
+            </div>
+            <form id="editForm">
+                <input type="hidden" id="editId">
+                <div class="form-group">
+                    <label>学年</label>
+                    <select id="editGrade">
+                        <option value="1年">1年</option>
+                        <option value="2年">2年</option>
+                        <option value="3年">3年</option>
+                        <option value="4年">4年</option>
+                        <option value="5年">5年</option>
+                        <option value="6年">6年</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>種類</label>
+                    <select id="editType">
+                        <option value="教科">教科</option>
+                        <option value="生活所見">生活所見</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>教科/項目</label>
+                    <input type="text" id="editSubject">
+                </div>
+                <div class="form-group">
+                    <label>評定</label>
+                    <input type="text" id="editEvaluation">
+                </div>
+                <div class="form-group">
+                    <label>コメント</label>
+                    <textarea id="editText"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">保存</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- バックアップモーダル -->
+    <div id="backupModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>💾 バックアップ管理</h2>
+                <span class="close" onclick="closeBackupModal()">&times;</span>
+            </div>
+            <div class="backup-section">
+                <div>
+                    <h3 style="color: #667eea; margin-bottom: 15px;">新規作成</h3>
+                    <button class="btn btn-primary" onclick="createBackup()" style="width: 100%;">
+                        バックアップを作成
+                    </button>
+                </div>
+                <div>
+                    <h3 style="color: #667eea; margin-bottom: 15px;">バックアップ一覧</h3>
+                    <div class="backup-list" id="backupList">
+                        読み込み中...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全データ削除モーダル -->
+    <div id="deleteAllModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⚠️ 全データ削除</h2>
+                <span class="close" onclick="closeDeleteAllModal()">&times;</span>
+            </div>
+            <div class="warning-box">
+                <h3>⚠️ 警告：この操作は取り消せません</h3>
+                <p>
+                    データベース内の<strong>全てのコメントデータ</strong>が完全に削除されます。<br>
+                    削除したデータは復元できませんので、必ず事前にバックアップを作成してください。
+                </p>
+            </div>
+            <div class="form-group">
+                <label>確認のため「DELETE_ALL」と入力してください</label>
+                <input type="text" id="deleteAllConfirm" class="confirm-input" placeholder="DELETE_ALL">
+            </div>
+            <button class="btn btn-danger" onclick="executeDeleteAll()" style="width: 100%;">
+                全データを削除する
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+        let selectedIds = new Set();
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+        });
+
+        document.getElementById('filterType').addEventListener('change', updateCategoryFilter);
+
+        function updateCategoryFilter() {
+            const type = document.getElementById('filterType').value;
+            const categorySelect = document.getElementById('filterCategory');
+            categorySelect.innerHTML = '<option value="">すべて</option>';
+
+            if (!type) return;
+
+            if (type === '教科') {
+                const subjects = ['国語', '算数', '理科', '社会', '音楽', '図画工作', '体育', '家庭', '外国語', '外国語活動', '生活'];
+                subjects.forEach(subject => {
+                    const option = document.createElement('option');
+                    option.value = subject;
+                    option.textContent = subject;
+                    categorySelect.appendChild(option);
+                });
+            } else if (type === '生活所見') {
+                fetch('http://localhost:3000/api/life-items')
+                    .then(res => res.json())
+                    .then(data => {
+                        data.items.forEach(item => {
+                            const option = document.createElement('option');
+                            option.value = item;
+                            option.textContent = item;
+                            categorySelect.appendChild(option);
+                        });
+                    });
+            }
+        }
+
+        async function loadData(page = 1) {
+            currentPage = page;
+            const params = new URLSearchParams({
+                page: page,
+                limit: 50,
+                grade: document.getElementById('filterGrade').value,
+                type: document.getElementById('filterType').value,
+                category: document.getElementById('filterCategory').value,
+                keyword: document.getElementById('filterKeyword').value
+            });
+
+            try {
+                const response = await fetch(`http://localhost:3000/api/comments?${params}`);
+                const result = await response.json();
+
+                displayData(result.data);
+                displayPagination(result);
+                selectedIds.clear();
+                document.getElementById('selectAll').checked = false;
+                updateBulkDeleteBtn();
+            } catch (error) {
+                console.error('データ読み込みエラー:', error);
+                showMessage('データの読み込みに失敗しました', 'error');
+            }
+        }
+
+        function displayData(data) {
+            const tbody = document.getElementById('dataTable');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: 40px; color: #999;">
+                            データが見つかりませんでした
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td><input type="checkbox" class="row-checkbox" value="${item.id}" onchange="updateSelection()"></td>
+                    <td><span class="tag tag-grade">${item.grade}</span></td>
+                    <td><span class="tag tag-type">${item.comment_type}</span></td>
+                    <td>${item.subject}</td>
+                    <td>${item.evaluation || '-'}</td>
+                    <td><div class="comment-text" title="${item.text}">${item.text}</div></td>
+                    <td>
+                        <div class="action-btns">
+                            <button class="btn-small btn-edit" onclick="editData(${item.id})">編集</button>
+                            <button class="btn-small btn-delete" onclick="deleteData(${item.id})">削除</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function displayPagination(result) {
+            totalPages = result.totalPages;
+            const pagination = document.getElementById('pagination');
+            
+            pagination.innerHTML = `
+                <button class="page-btn" onclick="loadData(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>
+                    ← 前へ
+                </button>
+                <span>${currentPage} / ${totalPages}</span>
+                <button class="page-btn" onclick="loadData(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>
+                    次へ →
+                </button>
+            `;
+        }
+
+        function toggleSelectAll() {
+            const checkboxes = document.querySelectorAll('.row-checkbox');
+            const selectAll = document.getElementById('selectAll').checked;
+            
+            checkboxes.forEach(cb => {
+                cb.checked = selectAll;
+                if (selectAll) {
+                    selectedIds.add(parseInt(cb.value));
+                } else {
+                    selectedIds.delete(parseInt(cb.value));
+                }
+            });
+            
+            updateBulkDeleteBtn();
+        }
+
+        function updateSelection() {
+            const checkboxes = document.querySelectorAll('.row-checkbox');
+            selectedIds.clear();
+            
+            checkboxes.forEach(cb => {
+                if (cb.checked) {
+                    selectedIds.add(parseInt(cb.value));
+                }
+            });
+            
+            document.getElementById('selectAll').checked = 
+                checkboxes.length > 0 && selectedIds.size === checkboxes.length;
+            
+            updateBulkDeleteBtn();
+        }
+
+        function updateBulkDeleteBtn() {
+            const btn = document.getElementById('bulkDeleteBtn');
+            btn.disabled = selectedIds.size === 0;
+            btn.textContent = `🗑️ 選択削除 (${selectedIds.size})`;
+        }
+
+        async function editData(id) {
+            try {
+                const response = await fetch(`http://localhost:3000/api/comments/${id}`);
+                const data = await response.json();
+
+                document.getElementById('editId').value = data.id;
+                document.getElementById('editGrade').value = data.grade;
+                document.getElementById('editType').value = data.comment_type;
+                document.getElementById('editSubject').value = data.subject;
+                document.getElementById('editEvaluation').value = data.evaluation || '';
+                document.getElementById('editText').value = data.text;
+
+                document.getElementById('editModal').style.display = 'block';
+            } catch (error) {
+                console.error('データ取得エラー:', error);
+                showMessage('データの取得に失敗しました', 'error');
+            }
+        }
+
+        document.getElementById('editForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const id = document.getElementById('editId').value;
+            const data = {
+                grade: document.getElementById('editGrade').value,
+                comment_type: document.getElementById('editType').value,
+                subject: document.getElementById('editSubject').value,
+                evaluation: document.getElementById('editEvaluation').value,
+                text: document.getElementById('editText').value,
+                aspect: ''
+            };
+
+            try {
+                const response = await fetch(`http://localhost:3000/api/comments/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage(result.message, 'success');
+                    closeEditModal();
+                    loadData(currentPage);
+                } else {
+                    showMessage(result.error, 'error');
+                }
+            } catch (error) {
+                console.error('更新エラー:', error);
+                showMessage('更新に失敗しました', 'error');
+            }
+        });
+
+        async function deleteData(id) {
+            if (!confirm('このデータを削除してもよろしいですか？')) return;
+
+            try {
+                const response = await fetch(`http://localhost:3000/api/comments/${id}`, {
+                    method: 'DELETE'
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage(result.message, 'success');
+                    loadData(currentPage);
+                } else {
+                    showMessage(result.error, 'error');
+                }
+            } catch (error) {
+                console.error('削除エラー:', error);
+                showMessage('削除に失敗しました', 'error');
+            }
+        }
+
+        async function bulkDelete() {
+            if (selectedIds.size === 0) return;
+            if (!confirm(`選択した${selectedIds.size}件のデータを削除してもよろしいですか？`)) return;
+
+            try {
+                const response = await fetch('http://localhost:3000/api/comments/bulk-delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ids: Array.from(selectedIds) })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage(result.message, 'success');
+                    loadData(currentPage);
+                } else {
+                    showMessage(result.error, 'error');
+                }
+            } catch (error) {
+                console.error('一括削除エラー:', error);
+                showMessage('削除に失敗しました', 'error');
+            }
+        }
+
+        function showDeleteAllModal() {
+            document.getElementById('deleteAllConfirm').value = '';
+            document.getElementById('deleteAllModal').style.display = 'block';
+        }
+
+        function closeDeleteAllModal() {
+            document.getElementById('deleteAllModal').style.display = 'none';
+        }
+
+        async function executeDeleteAll() {
+            const confirm = document.getElementById('deleteAllConfirm').value;
+
+            if (confirm !== 'DELETE_ALL') {
+                alert('確認コードが正しくありません。「DELETE_ALL」と正確に入力してください。');
+                return;
+            }
+
+            if (!window.confirm('本当に全データを削除しますか？この操作は取り消せません！')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('http://localhost:3000/api/comments/delete-all', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ confirm: 'DELETE_ALL' })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert(result.message);
+                    closeDeleteAllModal();
+                    loadData(1);
+                } else {
+                    alert('削除に失敗しました: ' + result.error);
+                }
+            } catch (error) {
+                console.error('全削除エラー:', error);
+                alert('削除に失敗しました');
+            }
+        }
+
+        function exportData() {
+            window.location.href = 'http://localhost:3000/api/export';
+            showMessage('エクスポートを開始しました', 'success');
+        }
+
+        async function showBackupModal() {
+            document.getElementById('backupModal').style.display = 'block';
+            await loadBackups();
+        }
+
+        async function loadBackups() {
+            try {
+                const response = await fetch('http://localhost:3000/api/backups');
+                const backups = await response.json();
+
+                const backupList = document.getElementById('backupList');
+
+                if (backups.length === 0) {
+                    backupList.innerHTML = '<p style="color: #999;">バックアップがありません</p>';
+                    return;
+                }
+
+                backupList.innerHTML = backups.map(backup => `
+                    <div class="backup-item">
+                        <div class="backup-info">
+                            <div class="backup-name">${backup.filename}</div>
+                            <div class="backup-meta">
+                                ${new Date(backup.created).toLocaleString('ja-JP')} 
+                                (${(backup.size / 1024).toFixed(1)} KB)
+                            </div>
+                        </div>
+                        <div class="action-btns">
+                            <button class="btn-small btn-success" onclick="restoreBackup('${backup.filename}')">復元</button>
+                            <button class="btn-small btn-delete" onclick="deleteBackup('${backup.filename}')">削除</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('バックアップ一覧取得エラー:', error);
+            }
+        }
+
+        async function createBackup() {
+            try {
+                const response = await fetch('http://localhost:3000/api/backup', {
+                    method: 'POST'
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert(result.message);
+                    await loadBackups();
+                } else {
+                    alert('バックアップの作成に失敗しました: ' + result.error);
+                }
+            } catch (error) {
+                console.error('バックアップ作成エラー:', error);
+                alert('バックアップの作成に失敗しました');
+            }
+        }
+
+        async function restoreBackup(filename) {
+            if (!confirm(`${filename} から復元しますか？\n現在のデータは上書きされます。`)) return;
+
+            try {
+                const response = await fetch('http://localhost:3000/api/restore', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert(result.message + '\nページを再読み込みします。');
+                    window.location.reload();
+                } else {
+                    alert('復元に失敗しました: ' + result.error);
+                }
+            } catch (error) {
+                console.error('復元エラー:', error);
+                alert('復元に失敗しました');
+            }
+        }
+
+        async function deleteBackup(filename) {
+            if (!confirm(`${filename} を削除してもよろしいですか？`)) return;
+
+            try {
+                const response = await fetch(`http://localhost:3000/api/backups/${filename}`, {
+                    method: 'DELETE'
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert(result.message);
+                    await loadBackups();
+                } else {
+                    alert('削除に失敗しました: ' + result.error);
+                }
+            } catch (error) {
+                console.error('バックアップ削除エラー:', error);
+                alert('削除に失敗しました');
+            }
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        function closeBackupModal() {
+            document.getElementById('backupModal').style.display = 'none';
+        }
+
+        function showMessage(text, type) {
+            const message = document.getElementById('message');
+            message.textContent = text;
+            message.className = `message ${type}`;
+            message.style.display = 'block';
+            
+            setTimeout(() => {
+                message.style.display = 'none';
+            }, 5000);
+        }
+
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

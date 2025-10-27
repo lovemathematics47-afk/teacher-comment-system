@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ナレッジベース管理 - 通知表コメントシステム</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            padding-top: 90px;
+        }
+
+        /* ナビゲーションバー */
+        .nav-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+        }
+
+        .nav-logo {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 10px;
+        }
+
+        .nav-link {
+            padding: 8px 20px;
+            color: #666;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .nav-link:hover {
+            background: #f0f4ff;
+            color: #667eea;
+        }
+
+        .nav-link.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        select, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        select:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 20px;
+        }
+
+        .upload-area:hover {
+            background: #f8f9ff;
+            border-color: #764ba2;
+        }
+
+        .upload-area.drag-over {
+            background: #f0f4ff;
+            border-color: #764ba2;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+
+        .upload-text {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            transition: transform 0.3s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .category-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9ff;
+            border-radius: 8px;
+        }
+
+        .category-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: white;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .category-name {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .category-count {
+            background: #667eea;
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding-top: 140px;
+            }
+
+            .nav-links {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .nav-container {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ナビゲーションバー -->
+    <nav class="nav-bar">
+        <div class="nav-container">
+            <div class="nav-logo">📝 通知表コメントシステム</div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">ホーム</a>
+                <a href="/knowledge" class="nav-link active">ナレッジベース</a>
+                <a href="/generation" class="nav-link">コメント生成</a>
+                <a href="/management" class="nav-link">データ管理</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="header">
+            <h1>📚 ナレッジベース管理</h1>
+            <p>通知表コメントのデータベースを管理します</p>
+        </div>
+
+        <div class="main-content">
+            <!-- アップロードセクション -->
+            <div class="card">
+                <h2>データアップロード</h2>
+                
+                <div class="form-group">
+                    <label for="gradeSelect">学年</label>
+                    <select id="gradeSelect">
+                        <option value="">選択してください</option>
+                        <option value="1">1年</option>
+                        <option value="2">2年</option>
+                        <option value="3">3年</option>
+                        <option value="4">4年</option>
+                        <option value="5">5年</option>
+                        <option value="6">6年</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="typeSelect">種類</label>
+                    <select id="typeSelect">
+                        <option value="">選択してください</option>
+                        <option value="教科">教科</option>
+                        <option value="生活所見">生活所見</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="categorySelect">教科 / 項目</label>
+                    <select id="categorySelect" disabled>
+                        <option value="">まず学年と種類を選択してください</option>
+                    </select>
+                </div>
+
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📤</div>
+                    <div class="upload-text">
+                        <strong>ファイルをドラッグ&ドロップ</strong><br>
+                        または クリックしてファイルを選択
+                    </div>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls">
+                </div>
+
+                <button class="btn" id="uploadBtn" disabled>アップロード</button>
+
+                <div class="message" id="message"></div>
+            </div>
+
+            <!-- 統計情報セクション -->
+            <div class="card">
+                <h2>データベース統計</h2>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalCount">0</div>
+                        <div class="stat-label">総データ数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="subjectCount">0</div>
+                        <div class="stat-label">教科データ</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="lifeCount">0</div>
+                        <div class="stat-label">生活所見</div>
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 30px; color: #667eea;">学年別データ数</h3>
+                <div class="category-list" id="gradeList"></div>
+
+                <h3 style="margin-top: 20px; color: #667eea;">教科・項目別データ数</h3>
+                <div class="category-list" id="categoryList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let subjects = [];
+        let lifeItems = [];
+
+        // 要素取得
+        const gradeSelect = document.getElementById('gradeSelect');
+        const typeSelect = document.getElementById('typeSelect');
+        const categorySelect = document.getElementById('categorySelect');
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const message = document.getElementById('message');
+
+        // 生活所見項目を取得
+        fetch('http://localhost:3000/api/life-items')
+            .then(res => res.json())
+            .then(data => {
+                lifeItems = data.items;
+            })
+            .catch(err => console.error('生活所見項目の取得エラー:', err));
+
+        // 学年選択時
+        gradeSelect.addEventListener('change', updateCategorySelect);
+        typeSelect.addEventListener('change', updateCategorySelect);
+
+        function updateCategorySelect() {
+            const grade = gradeSelect.value;
+            const type = typeSelect.value;
+
+            if (!grade || !type) {
+                categorySelect.disabled = true;
+                categorySelect.innerHTML = '<option value="">まず学年と種類を選択してください</option>';
+                return;
+            }
+
+            categorySelect.disabled = false;
+            categorySelect.innerHTML = '<option value="">選択してください</option>';
+
+            if (type === '教科') {
+                // 教科を取得
+                fetch(`http://localhost:3000/api/subjects/${grade}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        data.subjects.forEach(subject => {
+                            const option = document.createElement('option');
+                            option.value = subject;
+                            option.textContent = subject;
+                            categorySelect.appendChild(option);
+                        });
+                    })
+                    .catch(err => {
+                        console.error('教科取得エラー:', err);
+                        showMessage('教科の取得に失敗しました', 'error');
+                    });
+            } else if (type === '生活所見') {
+                // 生活所見項目を表示
+                lifeItems.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item;
+                    option.textContent = item;
+                    categorySelect.appendChild(option);
+                });
+            }
+
+            checkUploadReady();
+        }
+
+        // ファイル選択
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('drag-over');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('drag-over');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            if (!file.name.match(/\.(xlsx|xls)$/i)) {
+                showMessage('Excelファイル（.xlsx, .xls）を選択してください', 'error');
+                return;
+            }
+
+            selectedFile = file;
+            uploadArea.querySelector('.upload-text').innerHTML = 
+                `<strong>✓ ${file.name}</strong><br>クリックして変更`;
+            
+            checkUploadReady();
+        }
+
+        function checkUploadReady() {
+            const ready = gradeSelect.value && typeSelect.value && 
+                          categorySelect.value && selectedFile;
+            uploadBtn.disabled = !ready;
+        }
+
+        categorySelect.addEventListener('change', checkUploadReady);
+
+        // アップロード処理
+        uploadBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('grade', gradeSelect.value);
+            formData.append('type', typeSelect.value);
+            formData.append('category', categorySelect.value);
+
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = 'アップロード中...';
+
+            try {
+                const response = await fetch('http://localhost:3000/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage(result.message, 'success');
+                    resetForm();
+                    loadStats();
+                } else {
+                    showMessage(result.error || 'アップロードに失敗しました', 'error');
+                }
+            } catch (error) {
+                showMessage('通信エラーが発生しました', 'error');
+                console.error('アップロードエラー:', error);
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = 'アップロード';
+            }
+        });
+
+        function resetForm() {
+            selectedFile = null;
+            fileInput.value = '';
+            gradeSelect.value = '';
+            typeSelect.value = '';
+            categorySelect.value = '';
+            categorySelect.disabled = true;
+            uploadArea.querySelector('.upload-text').innerHTML = 
+                '<strong>ファイルをドラッグ&ドロップ</strong><br>または クリックしてファイルを選択';
+            uploadBtn.disabled = true;
+        }
+
+        function showMessage(text, type) {
+            message.textContent = text;
+            message.className = `message ${type}`;
+            message.style.display = 'block';
+            
+            setTimeout(() => {
+                message.style.display = 'none';
+            }, 5000);
+        }
+
+        // 統計情報読み込み
+        function loadStats() {
+            fetch('http://localhost:3000/api/stats')
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('totalCount').textContent = data.total;
+                    document.getElementById('subjectCount').textContent = data.byType['教科'] || 0;
+                    document.getElementById('lifeCount').textContent = data.byType['生活所見'] || 0;
+
+                    // 学年別リスト
+                    const gradeList = document.getElementById('gradeList');
+                    gradeList.innerHTML = '';
+                    Object.entries(data.byGrade).forEach(([grade, count]) => {
+                        const item = document.createElement('div');
+                        item.className = 'category-item';
+                        item.innerHTML = `
+                            <span class="category-name">${grade}</span>
+                            <span class="category-count">${count}件</span>
+                        `;
+                        gradeList.appendChild(item);
+                    });
+
+                    // 教科・項目別リスト
+                    const categoryList = document.getElementById('categoryList');
+                    categoryList.innerHTML = '';
+                    Object.entries(data.byCategory)
+                        .sort((a, b) => b[1] - a[1])
+                        .forEach(([category, count]) => {
+                            const item = document.createElement('div');
+                            item.className = 'category-item';
+                            item.innerHTML = `
+                                <span class="category-name">${category}</span>
+                                <span class="category-count">${count}件</span>
+                            `;
+                            categoryList.appendChild(item);
+                        });
+                })
+                .catch(err => {
+                    console.error('統計情報の取得エラー:', err);
+                });
+        }
+
+        // 初回読み込み
+        loadStats();
+    </script>
+</body>
+</html>

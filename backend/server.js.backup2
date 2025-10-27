@@ -1,0 +1,197 @@
+const express = require('express');
+const multer = require('multer');
+const xlsx = require('xlsx');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
+
+const app = express();
+const PORT = 3000;
+
+// ミドルウェアの設定
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// アップロードディレクトリの作成
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// Multerの設定
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        const ext = path.extname(file.originalname);
+        const name = Buffer.from(file.originalname, 'latin1').toString('utf8');
+        cb(null, uniqueSuffix + '-' + name);
+    }
+});
+
+const upload = multer({ 
+    storage: storage,
+    limits: {
+        fileSize: 10 * 1024 * 1024
+    },
+    fileFilter: function (req, file, cb) {
+        const allowedTypes = [
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-excel',
+            'text/csv',
+            'application/pdf'
+        ];
+        
+        if (allowedTypes.includes(file.mimetype)) {
+            cb(null, true);
+        } else {
+            cb(new Error('サポートされていないファイル形式です。'));
+        }
+    }
+});
+
+// ファイルアップロードエンドポイント
+app.post('/api/upload', upload.single('file'), async (req, res) => {
+    console.log('Upload request received');
+    
+    try {
+        if (!req.file) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'ファイルがアップロードされていません' 
+            });
+        }
+
+        console.log('File uploaded:', req.file.originalname);
+
+        const filePath = req.file.path;
+        const fileExt = path.extname(req.file.originalname).toLowerCase();
+        let processedData = null;
+
+        if (fileExt === '.xlsx' || fileExt === '.xls') {
+            try {
+                const workbook = xlsx.readFile(filePath);
+                const sheetNames = workbook.SheetNames;
+                const allData = {};
+                
+                sheetNames.forEach(sheetName => {
+                    const worksheet = workbook.Sheets[sheetName];
+                    allData[sheetName] = xlsx.utils.sheet_to_json(worksheet);
+                });
+                
+                processedData = {
+                    type: 'excel',
+                    sheets: sheetNames,
+                    data: allData,
+                    rowCount: Object.values(allData).reduce((sum, sheet) => sum + sheet.length, 0)
+                };
+            } catch (error) {
+                console.error('Excel processing error:', error);
+                throw new Error('Excelファイルの読み込みに失敗しました');
+            }
+        } else if (fileExt === '.csv') {
+            try {
+                const workbook = xlsx.readFile(filePath);
+                const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                const data = xlsx.utils.sheet_to_json(worksheet);
+                
+                processedData = {
+                    type: 'csv',
+                    data: data,
+                    rowCount: data.length
+                };
+            } catch (error) {
+                console.error('CSV processing error:', error);
+                throw new Error('CSVファイルの読み込みに失敗しました');
+            }
+        } else if (fileExt === '.pdf') {
+            processedData = {
+                type: 'pdf',
+                message: 'PDF処理機能は開発中です',
+                fileName: req.file.originalname
+            };
+        }
+
+        fs.unlinkSync(filePath);
+
+        res.json({
+            success: true,
+            message: 'ファイルが正常にアップロードされました',
+            file: {
+                originalName: req.file.originalname,
+                size: req.file.size,
+                type: fileExt
+            },
+            processedData: processedData
+        });
+
+    } catch (error) {
+        console.error('Upload error:', error);
+        
+        if (req.file && fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
+        
+        res.status(500).json({
+            success: false,
+            message: error.message || 'ファイルのアップロードに失敗しました'
+        });
+    }
+});
+
+// ヘルスチェック用エンドポイント
+app.get('/api/health', (req, res) => {
+    res.json({ 
+        status: 'ok', 
+        timestamp: new Date().toISOString(),
+        endpoints: ['/api/upload', '/api/health']
+    });
+});
+
+// 静的ファイル配信
+app.use(express.static(path.join(__dirname, '../frontend')));
+
+// ルートパスへのアクセス処理
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, '../frontend/index.html'));
+});
+
+// 404エラーハンドリング
+app.use((req, res) => {
+    console.log('404 - Not found:', req.method, req.url);
+    res.status(404).json({ 
+        error: 'Not Found', 
+        path: req.url,
+        method: req.method 
+    });
+});
+
+// エラーハンドリング
+app.use((error, req, res, next) => {
+    console.error('Server error:', error);
+    res.status(500).json({ 
+        success: false, 
+        message: error.message || 'サーバーエラーが発生しました' 
+    });
+});
+
+// サーバー起動
+app.listen(PORT, () => {
+    console.log('========================================');
+    console.log('教員向け通知表コメント管理システム');
+    console.log('========================================');
+    console.log('サーバーが起動しました！');
+    console.log('');
+    console.log('アクセスURL: http://localhost:' + PORT);
+    console.log('ナレッジベース: http://localhost:' + PORT + '/knowledge.html');
+    console.log('');
+    console.log('APIエンドポイント:');
+    console.log('- POST /api/upload - ファイルアップロード');
+    console.log('- GET /api/health - ヘルスチェック');
+    console.log('');
+    console.log('[Ctrl+C] でサーバーを停止');
+    console.log('========================================');
+});

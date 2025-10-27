@@ -1,0 +1,561 @@
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
+const sqlite3 = require('sqlite3').verbose();
+const xlsx = require('xlsx');
+const cors = require('cors');
+
+const app = express();
+const PORT = 3000;
+
+// ミドルウェア設定
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, '../frontend')));
+
+// 必要なディレクトリを作成
+const directories = [
+    path.join(__dirname, 'data'),
+    path.join(__dirname, 'uploads'),
+    path.join(__dirname, 'backup')
+];
+
+directories.forEach(dir => {
+    if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+        console.log(`✅ ディレクトリを作成しました: ${dir}`);
+    }
+});
+
+// データベース接続
+const dbPath = path.join(__dirname, 'data', 'comments.db');
+const db = new sqlite3.Database(dbPath, (err) => {
+    if (err) {
+        console.error('❌ データベース接続エラー:', err);
+        process.exit(1);
+    } else {
+        console.log('📊 データベースに接続しました');
+        initializeDatabase();
+    }
+});
+
+// データベース初期化
+function initializeDatabase() {
+    const createTableSQL = `CREATE TABLE IF NOT EXISTS knowledge_base (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject TEXT NOT NULL,
+        aspect TEXT NOT NULL,
+        grade TEXT NOT NULL,
+        semester TEXT NOT NULL,
+        comment_type TEXT NOT NULL,
+        original_comment TEXT NOT NULL,
+        processed_comment TEXT,
+        tags TEXT,
+        source_file TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`;
+
+    db.run(createTableSQL, (err) => {
+        if (err) {
+            console.error('❌ テーブル作成エラー:', err);
+        } else {
+            console.log('✅ データベーステーブルを確認しました');
+            insertSampleDataIfEmpty();
+        }
+    });
+}
+
+// サンプルデータ挿入（テーブルが空の場合のみ）
+function insertSampleDataIfEmpty() {
+    db.get("SELECT COUNT(*) as count FROM knowledge_base", (err, row) => {
+        if (err) {
+            console.error('❌ データ確認エラー:', err);
+            return;
+        }
+        
+        if (row.count === 0) {
+            console.log('📝 サンプルデータを挿入中...');
+            
+            const sampleComments = [
+                {
+                    subject: '国語',
+                    aspect: '知識・技能',
+                    grade: '中学1年',
+                    semester: '1学期',
+                    comment_type: 'positive',
+                    comment: '漢字の読み書きに積極的に取り組み、着実に力をつけています。'
+                },
+                {
+                    subject: '数学',
+                    aspect: '思考・判断・表現',
+                    grade: '中学1年',
+                    semester: '1学期',
+                    comment_type: 'positive',
+                    comment: '問題解決において論理的な思考で答えを導き出すことができています。'
+                },
+                {
+                    subject: '英語',
+                    aspect: '主体的に学習に取り組む態度',
+                    grade: '中学1年',
+                    semester: '1学期',
+                    comment_type: 'encouragement',
+                    comment: 'ペア活動では積極的に英語を使ってコミュニケーションを図ろうとする姿勢が見られます。'
+                },
+                {
+                    subject: '理科',
+                    aspect: '知識・技能',
+                    grade: '中学1年',
+                    semester: '1学期',
+                    comment_type: 'positive',
+                    comment: '実験器具の操作が丁寧で、観察記録も詳しく記述できています。'
+                },
+                {
+                    subject: '社会',
+                    aspect: '思考・判断・表現',
+                    grade: '中学1年',
+                    semester: '1学期',
+                    comment_type: 'improvement',
+                    comment: '資料から読み取った内容をもとに、自分の考えをまとめる力を向上させていきましょう。'
+                },
+                {
+                    subject: '国語',
+                    aspect: '思考・判断・表現',
+                    grade: '中学2年',
+                    semester: '2学期',
+                    comment_type: 'positive',
+                    comment: '文章の構成を意識して、論理的な文章を書くことができています。'
+                },
+                {
+                    subject: '数学',
+                    aspect: '知識・技能',
+                    grade: '中学2年',
+                    semester: '2学期',
+                    comment_type: 'encouragement',
+                    comment: '基本的な計算は確実にできているので、応用問題にも挑戦してみましょう。'
+                }
+            ];
+
+            const insertStmt = db.prepare(`
+                INSERT INTO knowledge_base 
+                (subject, aspect, grade, semester, comment_type, original_comment, source_file)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            `);
+
+            sampleComments.forEach(comment => {
+                insertStmt.run([
+                    comment.subject,
+                    comment.aspect,
+                    comment.grade,
+                    comment.semester,
+                    comment.comment_type,
+                    comment.comment,
+                    'sample_data.txt'
+                ]);
+            });
+
+            insertStmt.finalize(() => {
+                console.log('✅ サンプルデータの挿入が完了しました');
+            });
+        }
+    });
+}
+
+// ファイルアップロード設定
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, path.join(__dirname, 'uploads'));
+    },
+    filename: (req, file, cb) => {
+        const timestamp = Date.now();
+        const extension = path.extname(file.originalname);
+        cb(null, `${timestamp}_${file.originalname}`);
+    }
+});
+
+const upload = multer({
+    storage: storage,
+    limits: {
+        fileSize: 10 * 1024 * 1024 // 10MB
+    },
+    fileFilter: (req, file, cb) => {
+        const allowedTypes = ['.xlsx', '.xls', '.csv', '.pdf', '.txt'];
+        const extension = path.extname(file.originalname).toLowerCase();
+        
+        if (allowedTypes.includes(extension)) {
+            cb(null, true);
+        } else {
+            cb(new Error('サポートされていないファイル形式です'));
+        }
+    }
+});
+
+// ルート設定
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, '../frontend/index.html'));
+});
+
+app.get('/knowledge.html', (req, res) => {
+    res.sendFile(path.join(__dirname, '../frontend/knowledge.html'));
+});
+
+// API: 統計データ取得
+app.get('/api/knowledge/stats', (req, res) => {
+    try {
+        // 総コメント数取得
+        db.get("SELECT COUNT(*) as total FROM knowledge_base", (err, totalResult) => {
+            if (err) {
+                console.error('統計取得エラー:', err);
+                return res.status(500).json({ error: '統計データの取得に失敗しました' });
+            }
+
+            // 教科別統計
+            db.all(`
+                SELECT subject, COUNT(*) as count 
+                FROM knowledge_base 
+                GROUP BY subject 
+                ORDER BY count DESC
+            `, (err, subjectResults) => {
+                if (err) {
+                    console.error('教科別統計エラー:', err);
+                    return res.status(500).json({ error: '教科別統計の取得に失敗しました' });
+                }
+
+                // 観点別統計
+                db.all(`
+                    SELECT aspect, COUNT(*) as count 
+                    FROM knowledge_base 
+                    GROUP BY aspect 
+                    ORDER BY count DESC
+                `, (err, aspectResults) => {
+                    if (err) {
+                        console.error('観点別統計エラー:', err);
+                        return res.status(500).json({ error: '観点別統計の取得に失敗しました' });
+                    }
+
+                    // 学年別統計
+                    db.all(`
+                        SELECT grade, COUNT(*) as count 
+                        FROM knowledge_base 
+                        GROUP BY grade 
+                        ORDER BY grade
+                    `, (err, gradeResults) => {
+                        if (err) {
+                            console.error('学年別統計エラー:', err);
+                            return res.status(500).json({ error: '学年別統計の取得に失敗しました' });
+                        }
+
+                        res.json({
+                            total: totalResult.total,
+                            bySubject: subjectResults,
+                            byAspect: aspectResults,
+                            byGrade: gradeResults
+                        });
+                    });
+                });
+            });
+        });
+    } catch (error) {
+        console.error('統計API エラー:', error);
+        res.status(500).json({ error: 'サーバーエラーが発生しました' });
+    }
+});
+
+// API: コメント検索
+app.get('/api/knowledge/search', (req, res) => {
+    try {
+        const { subject, aspect, grade, semester, keyword } = req.query;
+        
+        let sql = "SELECT * FROM knowledge_base WHERE 1=1";
+        let params = [];
+        
+        if (subject && subject !== 'all') {
+            sql += " AND subject = ?";
+            params.push(subject);
+        }
+        
+        if (aspect && aspect !== 'all') {
+            sql += " AND aspect = ?";
+            params.push(aspect);
+        }
+        
+        if (grade && grade !== 'all') {
+            sql += " AND grade = ?";
+            params.push(grade);
+        }
+        
+        if (semester && semester !== 'all') {
+            sql += " AND semester = ?";
+            params.push(semester);
+        }
+        
+        if (keyword && keyword.trim()) {
+            sql += " AND original_comment LIKE ?";
+            params.push(`%${keyword.trim()}%`);
+        }
+        
+        sql += " ORDER BY created_at DESC LIMIT 100";
+        
+        db.all(sql, params, (err, results) => {
+            if (err) {
+                console.error('検索エラー:', err);
+                return res.status(500).json({ error: '検索に失敗しました' });
+            }
+            
+            res.json(results);
+        });
+    } catch (error) {
+        console.error('検索API エラー:', error);
+        res.status(500).json({ error: 'サーバーエラーが発生しました' });
+    }
+});
+
+// API: ファイルアップロード
+app.post('/api/upload', upload.single('file'), (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'ファイルが選択されていません' 
+            });
+        }
+
+        const filePath = req.file.path;
+        const fileName = req.file.originalname;
+        const fileExtension = path.extname(fileName).toLowerCase();
+
+        console.log(`📁 ファイルアップロード: ${fileName}`);
+
+        // ファイル形式に応じて処理
+        if (fileExtension === '.xlsx' || fileExtension === '.xls') {
+            processExcelFile(filePath, fileName, res);
+        } else if (fileExtension === '.csv') {
+            processCSVFile(filePath, fileName, res);
+        } else if (fileExtension === '.txt') {
+            processTextFile(filePath, fileName, res);
+        } else {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'サポートされていないファイル形式です' 
+            });
+        }
+    } catch (error) {
+        console.error('アップロード処理エラー:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'ファイル処理中にエラーが発生しました',
+            details: error.message
+        });
+    }
+});
+
+// Excelファイル処理
+function processExcelFile(filePath, fileName, res) {
+    try {
+        const workbook = xlsx.readFile(filePath);
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = xlsx.utils.sheet_to_json(worksheet);
+
+        if (jsonData.length === 0) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'ファイルにデータが含まれていません' 
+            });
+        }
+
+        // データベースに挿入
+        insertCommentsFromData(jsonData, fileName, res);
+        
+    } catch (error) {
+        console.error('Excel処理エラー:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'Excelファイルの処理に失敗しました',
+            details: error.message
+        });
+    }
+}
+
+// CSVファイル処理
+function processCSVFile(filePath, fileName, res) {
+    try {
+        const fileContent = fs.readFileSync(filePath, 'utf8');
+        const lines = fileContent.split('\n').filter(line => line.trim());
+        
+        if (lines.length < 2) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'CSVファイルにデータが含まれていません' 
+            });
+        }
+
+        const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+        const jsonData = [];
+
+        for (let i = 1; i < lines.length; i++) {
+            const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
+            const obj = {};
+            headers.forEach((header, index) => {
+                obj[header] = values[index] || '';
+            });
+            jsonData.push(obj);
+        }
+
+        insertCommentsFromData(jsonData, fileName, res);
+        
+    } catch (error) {
+        console.error('CSV処理エラー:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'CSVファイルの処理に失敗しました',
+            details: error.message
+        });
+    }
+}
+
+// テキストファイル処理
+function processTextFile(filePath, fileName, res) {
+    try {
+        const fileContent = fs.readFileSync(filePath, 'utf8');
+        const lines = fileContent.split('\n').filter(line => line.trim());
+        
+        if (lines.length === 0) {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'テキストファイルにデータが含まれていません' 
+            });
+        }
+
+        // テキストファイルは簡単な形式と仮定
+        const jsonData = lines.map((line, index) => ({
+            subject: '国語', // デフォルト値
+            aspect: '知識・技能', // デフォルト値
+            grade: '中学1年', // デフォルト値
+            semester: '1学期', // デフォルト値
+            comment_type: 'normal',
+            original_comment: line.trim()
+        }));
+
+        insertCommentsFromData(jsonData, fileName, res);
+        
+    } catch (error) {
+        console.error('テキスト処理エラー:', error);
+        res.status(500).json({ 
+            success: false, 
+            error: 'テキストファイルの処理に失敗しました',
+            details: error.message
+        });
+    }
+}
+
+// データベースにコメントデータを挿入
+function insertCommentsFromData(jsonData, fileName, res) {
+    const insertStmt = db.prepare(`
+        INSERT INTO knowledge_base 
+        (subject, aspect, grade, semester, comment_type, original_comment, source_file)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    let insertedCount = 0;
+    let errorCount = 0;
+
+    jsonData.forEach((row, index) => {
+        // データのマッピング（柔軟に対応）
+        const subject = row.subject || row['教科'] || row['科目'] || '不明';
+        const aspect = row.aspect || row['観点'] || row['評価'] || '知識・技能';
+        const grade = row.grade || row['学年'] || row['年'] || '不明';
+        const semester = row.semester || row['学期'] || row['期'] || '不明';
+        const commentType = row.comment_type || row['種別'] || 'normal';
+        const comment = row.original_comment || row['コメント'] || row['内容'] || String(row[Object.keys(row)[0]] || '');
+
+        if (comment && comment.trim()) {
+            insertStmt.run([
+                subject,
+                aspect,
+                grade,
+                semester,
+                commentType,
+                comment.trim(),
+                fileName
+            ], (err) => {
+                if (err) {
+                    console.error(`データ挿入エラー (行 ${index + 1}):`, err);
+                    errorCount++;
+                } else {
+                    insertedCount++;
+                }
+            });
+        } else {
+            errorCount++;
+        }
+    });
+
+    insertStmt.finalize((err) => {
+        if (err) {
+            console.error('データ挿入完了処理エラー:', err);
+            return res.status(500).json({ 
+                success: false, 
+                error: 'データの保存に失敗しました' 
+            });
+        }
+
+        // ファイルを削除
+        fs.unlink(req.file.path, (unlinkErr) => {
+            if (unlinkErr) {
+                console.error('アップロードファイル削除エラー:', unlinkErr);
+            }
+        });
+
+        console.log(`✅ ファイル処理完了: ${insertedCount}件挿入, ${errorCount}件エラー`);
+        
+        res.json({ 
+            success: true, 
+            message: `ファイルの処理が完了しました。${insertedCount}件のコメントを追加しました。`,
+            inserted: insertedCount,
+            errors: errorCount
+        });
+    });
+}
+
+// エラーハンドリング
+app.use((error, req, res, next) => {
+    console.error('サーバーエラー:', error);
+    
+    if (error instanceof multer.MulterError) {
+        if (error.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ 
+                success: false, 
+                error: 'ファイルサイズが大きすぎます（最大10MB）' 
+            });
+        }
+    }
+    
+    res.status(500).json({ 
+        success: false, 
+        error: 'サーバーエラーが発生しました',
+        details: error.message
+    });
+});
+
+// サーバー起動
+app.listen(PORT, () => {
+    console.log(`🚀 サーバーが起動しました: http://localhost:${PORT}`);
+    console.log(`📚 ナレッジベース: http://localhost:${PORT}/knowledge.html`);
+    console.log('Ctrl+C でサーバーを停止できます');
+});
+
+// グレースフルシャットダウン
+process.on('SIGINT', () => {
+    console.log('\n🛑 サーバーを停止中...');
+    db.close((err) => {
+        if (err) {
+            console.error('データベース切断エラー:', err);
+        } else {
+            console.log('📊 データベースを切断しました');
+        }
+        process.exit(0);
+    });
+});
