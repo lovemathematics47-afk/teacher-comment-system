@@ -204,6 +204,17 @@
             margin-right: 8px;
         }
 
+        .security-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
         @media (max-width: 768px) {
             .nav-links {
                 flex-direction: column;
@@ -243,10 +254,9 @@
         <div class="nav-container">
             <div class="nav-logo">📝 通知表コメントシステム</div>
             <div class="nav-links">
-                <a href="/" class="nav-link active">ホーム</a>
-                <a href="/knowledge" class="nav-link">ナレッジベース</a>
-                <a href="/generation" class="nav-link">コメント生成</a>
-                <a href="/management" class="nav-link">データ管理</a>
+                <a href="index.html" class="nav-link active">ホーム</a>
+                <a href="knowledge-new.html" class="nav-link">ナレッジベース</a>
+                <a href="generate.html" class="nav-link">コメント生成</a>
             </div>
         </div>
     </nav>
@@ -260,24 +270,24 @@
             <div class="features">
                 <div class="feature">
                     <div class="feature-icon">🔒</div>
-                    <div class="feature-title">完全ローカル</div>
-                    <div class="feature-desc">データは全てあなたのPC内に保存</div>
+                    <div class="feature-title">完全プライバシー保護</div>
+                    <div class="feature-desc">データは全てブラウザ内に保存</div>
                 </div>
                 <div class="feature">
                     <div class="feature-icon">⚡</div>
-                    <div class="feature-title">高速処理</div>
+                    <div class="feature-title">AI風自動生成</div>
                     <div class="feature-desc">瞬時にコメント候補を生成</div>
                 </div>
                 <div class="feature">
                     <div class="feature-icon">📚</div>
-                    <div class="feature-title">豊富なデータ</div>
+                    <div class="feature-title">豊富なデータ活用</div>
                     <div class="feature-desc">過去のコメントを資産として活用</div>
                 </div>
             </div>
 
             <div class="buttons">
-                <a href="/knowledge" class="btn btn-primary">📚 ナレッジベース管理</a>
-                <a href="/generation" class="btn btn-secondary">✨ コメント生成</a>
+                <a href="knowledge-new.html" class="btn btn-primary">📚 ナレッジベース管理</a>
+                <a href="generate.html" class="btn btn-secondary">✨ コメント生成</a>
             </div>
 
             <div class="info">
@@ -285,10 +295,22 @@
                 <ul>
                     <li>Excelファイルから過去のコメントデータを一括登録</li>
                     <li>学年・教科・生活所見項目別にデータを整理</li>
-                    <li>評定や観点に基づいた適切なコメント候補の提示</li>
-                    <li>インターネット接続不要で完全オフライン動作</li>
-                    <li>個人情報は外部に一切送信されません</li>
+                    <li>既存コメントから新しいバリエーションを自動生成</li>
+                    <li>評定や観点に基づいた検索・フィルタリング機能</li>
+                    <li>データのエクスポート・インポートでバックアップも簡単</li>
+                    <li>完全ブラウザベース（IndexedDB）でインストール不要</li>
                 </ul>
+
+                <div style="margin-top: 20px; padding-top: 20px; border-top: 2px solid #e0e0e0;">
+                    <h3>🛡️ セキュリティについて</h3>
+                    <ul>
+                        <li>インターネット接続不要で完全オフライン動作</li>
+                        <li>個人情報は外部サーバーに一切送信されません</li>
+                        <li>データは各自のブラウザ内（IndexedDB）に保存</li>
+                        <li>外部APIや第三者サービスを一切使用していません</li>
+                    </ul>
+                    <div class="security-badge">🔐 100%プライバシー保護</div>
+                </div>
             </div>
         </div>
     </div>
